@@ -1,4 +1,4 @@
-# คู่มือทดสอบ Program Week10
+# คู่มือทดสอบ Program Week 6
 
 เปิดโปรเจกต์ด้วย Unity **2022.3.62f2** แล้วเปิด [SampleScene](Assets/Scenes/SampleScene.unity)
 
