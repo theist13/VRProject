@@ -1,7 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using TMPro;
+using UnityEngine.InputSystem;
 
 public class PCControllerInput : MonoBehaviour
 {
@@ -9,9 +9,7 @@ public class PCControllerInput : MonoBehaviour
     public float moveSpeed = 5f;
     public float rotationSpeed = 50f;
     private TriggerDetector triggerDetector;
-#if UNITY_EDITOR && ENABLE_VR
-    private bool hiddenBySimulator;
-#endif
+    private bool hiddenByXR;
 
     void Start()
     {
@@ -25,26 +23,24 @@ public class PCControllerInput : MonoBehaviour
 
     void Update()
     {
-#if UNITY_EDITOR && ENABLE_VR
         if (controller != null)
         {
-            if (OculusControllerInput.IsSimulatorActive())
+            if (InputSystem.GetDevice<UnityEngine.InputSystem.XR.XRHMD>() != null)
             {
                 if (controller.gameObject.activeSelf)
                 {
                     controller.gameObject.SetActive(false);
-                    hiddenBySimulator = true;
+                    hiddenByXR = true;
                 }
                 return;
             }
 
-            if (hiddenBySimulator)
+            if (hiddenByXR)
             {
                 controller.gameObject.SetActive(true);
-                hiddenBySimulator = false;
+                hiddenByXR = false;
             }
         }
-#endif
         if (controller)
         {
             HandleMovement();
@@ -56,7 +52,7 @@ public class PCControllerInput : MonoBehaviour
                     {
                         Rigidbody rb = triggerDetector.TriggerTransform.GetComponent<Rigidbody>();
 
-                        if (Input.GetKey(KeyCode.Mouse0))
+                        if (Mouse.current?.leftButton.isPressed == true)
                         {
                             // Disable Rigidbody to prevent physics simulation while moving
                             if (rb != null) rb.isKinematic = true;
@@ -96,13 +92,13 @@ public class PCControllerInput : MonoBehaviour
     {
         Vector3 direction = Vector3.zero;
 
-        if (Input.GetKey(KeyCode.W)) direction += Vector3.forward; // Move forward
-        if (Input.GetKey(KeyCode.S)) direction += Vector3.back;    // Move backward
-        if (Input.GetKey(KeyCode.A)) direction += Vector3.left;    // Move left
-        if (Input.GetKey(KeyCode.D)) direction += Vector3.right;   // Move right
+        if (Keyboard.current?.wKey.isPressed == true) direction += Vector3.forward; // Move forward
+        if (Keyboard.current?.sKey.isPressed == true) direction += Vector3.back;    // Move backward
+        if (Keyboard.current?.aKey.isPressed == true) direction += Vector3.left;    // Move left
+        if (Keyboard.current?.dKey.isPressed == true) direction += Vector3.right;   // Move right
 
-        if (Input.GetKey(KeyCode.Space)) direction += Vector3.up;    // Move up
-        if (Input.GetKey(KeyCode.LeftControl)) direction += Vector3.down; // Move down
+        if (Keyboard.current?.spaceKey.isPressed == true) direction += Vector3.up;    // Move up
+        if (Keyboard.current?.leftCtrlKey.isPressed == true) direction += Vector3.down; // Move down
 
         controller.transform.Translate(direction * moveSpeed * Time.deltaTime, Space.World);
 
