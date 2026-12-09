@@ -150,11 +150,18 @@ namespace XRBoxing
 
             Vector3 local = transform.InverseTransformPoint(hand.position);
             Vector3 displacement = local - sample.PreviousLocal;
+            float minimumSpeed = 1.15f;
+#if UNITY_EDITOR
+            if (simulator && simulator.isActiveAndEnabled)
+                minimumSpeed = 0.15f;
+#endif
+            float minimumDistance = minimumSpeed * Time.deltaTime;
             if (sample.Valid && Time.time >= sample.NextHit && Time.deltaTime > 0
+                && displacement.sqrMagnitude >= minimumDistance * minimumDistance
                 && displacement.sqrMagnitude < 0.45f * 0.45f)
             {
                 var strike = arena.ResolvePunch(transform.TransformPoint(sample.PreviousLocal),
-                    hand.position, transform.TransformVector(displacement) / Time.deltaTime);
+                    hand.position);
                 if (strike.sqrMagnitude > 0)
                 {
                     sample.NextHit = Time.time + 0.24f;

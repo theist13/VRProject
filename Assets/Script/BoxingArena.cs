@@ -126,9 +126,9 @@ namespace XRBoxing
                 StartRound();
         }
 
-        public Vector3 ResolvePunch(Vector3 start, Vector3 end, Vector3 velocity)
+        public Vector3 ResolvePunch(Vector3 start, Vector3 end)
         {
-            if (!RoundActive || velocity.sqrMagnitude < 1.15f * 1.15f)
+            if (!RoundActive)
                 return Vector3.zero;
 
             Vector3 travel = end - start;
