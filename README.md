@@ -11,16 +11,16 @@
 
 ใน Editor ที่ใช้ XR Device Simulator ใช้ปุ่มลูกศรเพื่อเดินและ **Enter** เพื่อเริ่มรอบใหม่ การขยับมือยังใช้ปุ่มของ Simulator เช่น กด **Y** เลือกมือขวาแล้วขยับตำแหน่งมือให้เกิดจังหวะหมัด
 
-## ใส่แอนิเมชันเพิ่ม
+## แอนิเมชันของบอต
 
-เปิด [Boxer.controller](Assets/Animations/Boxer.controller) ใน Animator แล้วคลิกแต่ละ State ตั้ง **Motion** ใน Inspector ตามตาราง
+เปิด [Boxer.controller](Assets/Animations/Boxer.controller) เพื่อดูคลิปที่ผูกไว้ในช่อง **Motion** ของแต่ละ State
 
-| State | คลิปที่จะใส่ |
+| State | คลิป |
 | --- | --- |
-| Walk | ท่าเดิน Humanoid แบบวนลูปและอยู่กับที่ |
-| Punch | ท่าต่อย Humanoid แบบเล่นครั้งเดียวและอยู่กับที่ |
+| Walk | Mixamo Walking แบบ In Place ตั้งให้เล่นวนลูป |
+| Punch | Mixamo Boxing Leading Hand Jab แบบ In Place ตั้งให้เล่นครั้งเดียว |
 
-Idle, Hithead, Hitbody, Stunned และ Getting Up ใช้คลิป Humanoid ที่มีในโปรเจกต์แล้ว บอตเดินด้วย NavMesh และคำนวณจังหวะโดนต่อยตามเวลา **0.32 วินาที** หลังสั่ง Trigger `Punch` หากคลิปใหม่กระทบเร็วหรือช้ากว่านี้ ให้ปรับเวลาใน [BoxingBot.cs](Assets/Script/BoxingBot.cs) ให้ตรงกับจังหวะหมัด
+ทั้งสองคลิปใช้ Humanoid Rig ส่วน Idle, Hithead, Hitbody, Stunned และ Getting Up ใช้คลิปเดิมของโปรเจกต์ บอตใช้ NavMesh ในการเดิน และใช้จังหวะดาเมจหลัง Trigger `Punch` ที่กำหนดใน [BoxingBot.cs](Assets/Script/BoxingBot.cs)
 
 ## เปิดบนแว่น
 
