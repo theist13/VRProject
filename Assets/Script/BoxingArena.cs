@@ -221,7 +221,7 @@ namespace XRBoxing
         {
             status.text = $"HP {health}    |    Collect {score}/{collectibles.childCount}    |    Hits {landedPunches}    |    KO {knockouts}";
             if (player.SimulatorActive)
-                status.text += player.PracticeMode ? "\nPractice: ON (F to toggle)" : "\nPractice: OFF (F to toggle)";
+                status.text += player.PracticeMode ? "\nPractice: ON (F)    |    J: Punch" : "\nPractice: OFF (F)    |    J: Punch";
             if (!RoundActive)
                 status.text += (health == 0 ? "\nRound over" : "\nAll collected")
                     + (player.SimulatorActive ? " • Press Enter to restart" : " • Press A to restart");

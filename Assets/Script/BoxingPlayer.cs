@@ -38,6 +38,7 @@ namespace XRBoxing
 #if UNITY_EDITOR
         private XRDeviceSimulator simulator;
         private bool practiceEnabled = true;
+        private float nextKeyboardPunch;
 #endif
         public Transform Head { get; private set; }
         public Vector3 Position => new Vector3(Head.position.x, transform.position.y, Head.position.z);
@@ -98,6 +99,9 @@ namespace XRBoxing
             leftSample = default;
             rightSample = default;
             fallSpeed = 0;
+#if UNITY_EDITOR
+            nextKeyboardPunch = 0;
+#endif
         }
 
         private void Update()
@@ -143,6 +147,15 @@ namespace XRBoxing
                 input = Vector2.zero;
             var planar = Vector3.ProjectOnPlane(Head.forward, Vector3.up);
             var forward = planar.sqrMagnitude > 0.01f ? planar.normalized : transform.forward;
+#if UNITY_EDITOR
+            if (SimulatorActive && Keyboard.current?.jKey.wasPressedThisFrame == true
+                && Time.time >= nextKeyboardPunch)
+            {
+                nextKeyboardPunch = Time.time + 0.4f;
+                Vector3 chestHeight = Head.position - Vector3.up * 0.32f;
+                arena.ResolvePunch(chestHeight, chestHeight + forward * 1.55f);
+            }
+#endif
             var rightward = Vector3.Cross(Vector3.up, forward);
             fallSpeed = body.isGrounded ? -1f : fallSpeed + Physics.gravity.y * Time.deltaTime;
             body.Move(((forward * input.y + rightward * input.x) * 3f + Vector3.up * fallSpeed) * Time.deltaTime);
