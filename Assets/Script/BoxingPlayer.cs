@@ -37,9 +37,17 @@ namespace XRBoxing
         private float fallSpeed;
 #if UNITY_EDITOR
         private XRDeviceSimulator simulator;
+        private bool practiceEnabled = true;
 #endif
         public Transform Head { get; private set; }
         public Vector3 Position => new Vector3(Head.position.x, transform.position.y, Head.position.z);
+#if UNITY_EDITOR
+        public bool SimulatorActive => simulator && simulator.isActiveAndEnabled;
+        public bool PracticeMode => SimulatorActive && practiceEnabled;
+#else
+        public bool SimulatorActive => false;
+        public bool PracticeMode => false;
+#endif
 
         public void Configure(BoxingArena match, Transform head, Transform leftHand, Transform rightHand)
         {
@@ -95,10 +103,18 @@ namespace XRBoxing
         private void Update()
         {
 #if UNITY_EDITOR
+            bool simulatorWasActive = SimulatorActive;
             UpdateSimulator();
 #endif
             if (!arena)
                 return;
+#if UNITY_EDITOR
+            bool togglePractice = SimulatorActive && Keyboard.current?.fKey.wasPressedThisFrame == true;
+            if (togglePractice)
+                practiceEnabled = !practiceEnabled;
+            if (togglePractice || simulatorWasActive != SimulatorActive)
+                arena.RefreshHud();
+#endif
             if (restart.WasPressedThisFrame()
 #if UNITY_EDITOR
                 || Keyboard.current?.enterKey.wasPressedThisFrame == true
@@ -114,7 +130,7 @@ namespace XRBoxing
 
             Vector2 input = move.ReadValue<Vector2>();
 #if UNITY_EDITOR
-            if (simulator && simulator.isActiveAndEnabled && Keyboard.current is Keyboard keyboard)
+            if (SimulatorActive && Keyboard.current is Keyboard keyboard)
             {
                 var keyboardMove = new Vector2(
                     (keyboard.rightArrowKey.isPressed ? 1 : 0) - (keyboard.leftArrowKey.isPressed ? 1 : 0),
@@ -152,7 +168,7 @@ namespace XRBoxing
             Vector3 displacement = local - sample.PreviousLocal;
             float minimumSpeed = 1.15f;
 #if UNITY_EDITOR
-            if (simulator && simulator.isActiveAndEnabled)
+            if (SimulatorActive)
                 minimumSpeed = 0.15f;
 #endif
             float minimumDistance = minimumSpeed * Time.deltaTime;

@@ -27,6 +27,7 @@ namespace XRBoxing
         private int health;
         private int score;
         private int knockouts;
+        private int landedPunches;
         public bool RoundActive { get; private set; }
         public Transform Head => player.Head;
         public Vector3 PlayerPosition => player.Position;
@@ -51,6 +52,7 @@ namespace XRBoxing
             health = 100;
             score = 0;
             knockouts = 0;
+            landedPunches = 0;
             flash = 0;
             player.ResetPosition(playerSpawn.position);
             if (!navInstance.valid)
@@ -153,15 +155,21 @@ namespace XRBoxing
                 }
             }
 
-            return struck && struck.Hit(head) ? travel : Vector3.zero;
+            if (!struck || !struck.Hit(head))
+                return Vector3.zero;
+            landedPunches++;
+            RefreshHud();
+            return travel;
         }
 
         public void DamagePlayer(int amount)
         {
             if (!RoundActive)
                 return;
-            health = Mathf.Max(0, health - amount);
             flash = 0.55f;
+            if (player.PracticeMode)
+                return;
+            health = Mathf.Max(0, health - amount);
             RoundActive = health > 0;
             RefreshHud();
         }
@@ -209,11 +217,14 @@ namespace XRBoxing
             status.rectTransform.offsetMax = Vector2.zero;
         }
 
-        private void RefreshHud()
+        internal void RefreshHud()
         {
-            status.text = $"HP {health}    |    Collect {score}/{collectibles.childCount}    |    KO {knockouts}";
+            status.text = $"HP {health}    |    Collect {score}/{collectibles.childCount}    |    Hits {landedPunches}    |    KO {knockouts}";
+            if (player.SimulatorActive)
+                status.text += player.PracticeMode ? "\nPractice: ON (F to toggle)" : "\nPractice: OFF (F to toggle)";
             if (!RoundActive)
-                status.text += health == 0 ? "\nRound over • Press A to restart" : "\nAll collected • Press A to restart";
+                status.text += (health == 0 ? "\nRound over" : "\nAll collected")
+                    + (player.SimulatorActive ? " • Press Enter to restart" : " • Press A to restart");
         }
 
         private void ReleaseNavMesh()
