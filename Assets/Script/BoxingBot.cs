@@ -28,10 +28,11 @@ namespace XRBoxing
         public enum State { Idle, Chase, Attack, Stunned }
         public State CurrentState { get; private set; }
 
-        public void Configure(BoxingArena match, Animator visual)
+        public void BeginRound(BoxingArena match, Vector3 spawn, Quaternion rotation)
         {
             arena = match;
-            animator = visual;
+            animator = GetComponentInChildren<Animator>();
+            animator.Rebind();
             head = animator.GetBoneTransform(HumanBodyBones.Head);
             chest = animator.GetBoneTransform(HumanBodyBones.Chest);
             agent = GetComponent<NavMeshAgent>();
@@ -42,6 +43,15 @@ namespace XRBoxing
             agent.stoppingDistance = 0.93f;
             agent.acceleration = 12;
             agent.updateRotation = false;
+            agent.enabled = false;
+            transform.SetPositionAndRotation(spawn, rotation);
+            agent.enabled = true;
+            if (agent.isOnNavMesh)
+                agent.ResetPath();
+            health = 5;
+            nextAttack = reactUntil = nextPathAt = recoverAt = 0;
+            impactAt = float.PositiveInfinity;
+            SetState(State.Idle);
         }
 
         private void Update()

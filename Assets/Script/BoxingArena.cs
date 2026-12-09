@@ -9,20 +9,15 @@ namespace XRBoxing
     [RequireComponent(typeof(XROrigin))]
     public sealed class BoxingArena : MonoBehaviour
     {
-        [SerializeField] private GameObject boxerModel;
-        [SerializeField] private RuntimeAnimatorController boxerController;
-
-        private static readonly Vector3[] CoinPositions =
-        {
-            new Vector3(-4, 0.9f, 0), new Vector3(4, 0.9f, 0),
-            new Vector3(0, 0.9f, 1), new Vector3(-3, 0.9f, 5), new Vector3(3, 0.9f, 5)
-        };
+        [SerializeField] private Transform playerSpawn;
+        [SerializeField] private Transform obstacles;
+        [SerializeField] private Transform collectibles;
+        [SerializeField] private BoxingBot[] bots;
 
         private readonly List<Transform> coins = new List<Transform>();
-        private readonly List<BoxingBot> bots = new List<BoxingBot>();
+        private readonly Dictionary<BoxingBot, Pose> botSpawns = new Dictionary<BoxingBot, Pose>();
+        private BoxCollider[] surfaces;
         private readonly List<NavMeshBuildSource> navigation = new List<NavMeshBuildSource>();
-        private MaterialPropertyBlock surfaceColor;
-        private GameObject round;
         private NavMeshData navData;
         private NavMeshDataInstance navInstance;
         private BoxingPlayer player;
@@ -38,106 +33,66 @@ namespace XRBoxing
 
         private void Awake()
         {
-            surfaceColor = new MaterialPropertyBlock();
             var origin = GetComponent<XROrigin>();
             player = gameObject.AddComponent<BoxingPlayer>();
             player.Configure(this, origin.Camera.transform,
                 origin.CameraFloorOffsetObject.transform.Find("Left Controller"),
                 origin.CameraFloorOffsetObject.transform.Find("Right Controller"));
             CreateHud(origin.Camera);
+            surfaces = obstacles.GetComponentsInChildren<BoxCollider>();
+            foreach (var bot in bots)
+                botSpawns.Add(bot, new Pose(bot.transform.position, bot.transform.rotation));
             StartRound();
         }
 
         private void StartRound()
         {
-            if (round)
-            {
-                round.SetActive(false);
-                Destroy(round);
-                ReleaseNavMesh();
-            }
-
-            navigation.Clear();
             coins.Clear();
-            bots.Clear();
-            round = new GameObject("Boxing Arena");
             health = 100;
             score = 0;
             knockouts = 0;
             flash = 0;
-            player.ResetPosition(new Vector3(0, 0.08f, -4));
-            CreateBox("Floor", new Vector3(0, -0.25f, 0), new Vector3(14, 0.5f, 15), new Color(0.25f, 0.33f, 0.37f));
-            var wallColor = new Color(0.28f, 0.48f, 0.55f);
-            CreateBox("West wall", new Vector3(-7, 0.65f, 0), new Vector3(0.25f, 1.3f, 15), wallColor);
-            CreateBox("East wall", new Vector3(7, 0.65f, 0), new Vector3(0.25f, 1.3f, 15), wallColor);
-            CreateBox("South wall", new Vector3(0, 0.65f, -7.5f), new Vector3(14, 1.3f, 0.25f), wallColor);
-            CreateBox("North wall", new Vector3(0, 0.65f, 7.5f), new Vector3(14, 1.3f, 0.25f), wallColor);
-            CreateBox("West obstacle", new Vector3(-2.4f, 0.85f, 1.8f), new Vector3(1.4f, 1.7f, 3.2f), wallColor);
-            CreateBox("East obstacle", new Vector3(2.4f, 0.85f, 1.8f), new Vector3(1.4f, 1.7f, 3.2f), wallColor);
-
-            navData = NavMeshBuilder.BuildNavMeshData(NavMesh.GetSettingsByIndex(0), navigation,
-                new Bounds(Vector3.zero, new Vector3(18, 8, 20)), Vector3.zero, Quaternion.identity);
-            if (navData)
-                navInstance = NavMesh.AddNavMeshData(navData);
-
-            foreach (var position in CoinPositions)
+            player.ResetPosition(playerSpawn.position);
+            if (!navInstance.valid)
+                BuildNavigation();
+            foreach (Transform coin in collectibles)
             {
-                var coin = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                coin.name = "Collectible";
-                coin.transform.SetParent(round.transform);
-                coin.transform.position = position;
-                coin.transform.localScale = Vector3.one * 0.32f;
-                coin.GetComponent<Collider>().enabled = false;
-                SetColor(coin, new Color(1f, 0.73f, 0.2f));
-                coins.Add(coin.transform);
+                coin.gameObject.SetActive(true);
+                coins.Add(coin);
             }
-
-            SpawnBot("Boxer A", new Vector3(-3.5f, 0, 4));
-            SpawnBot("Boxer B", new Vector3(3.5f, 0, 4));
+            foreach (var bot in bots)
+            {
+                var spawn = botSpawns[bot];
+                if (NavMesh.SamplePosition(spawn.position, out var point, 2, NavMesh.AllAreas))
+                    bot.BeginRound(this, point.position, spawn.rotation);
+                else
+                    Debug.LogError($"No NavMesh spawn for {bot.name}.", bot);
+            }
             RoundActive = true;
             RefreshHud();
         }
 
-        private void CreateBox(string label, Vector3 position, Vector3 size, Color color)
+        private void BuildNavigation()
         {
-            var box = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            box.name = label;
-            box.transform.SetParent(round.transform);
-            box.transform.position = position;
-            box.transform.localScale = size;
-            SetColor(box, color);
-            navigation.Add(new NavMeshBuildSource
+            navigation.Clear();
+            var bounds = surfaces[0].bounds;
+            foreach (var surface in surfaces)
             {
-                shape = NavMeshBuildSourceShape.Box,
-                size = size,
-                transform = Matrix4x4.TRS(position, Quaternion.identity, Vector3.one)
-            });
-        }
-
-        private void SetColor(GameObject surface, Color color)
-        {
-            surfaceColor.SetColor("_Color", color);
-            surface.GetComponent<Renderer>().SetPropertyBlock(surfaceColor);
-        }
-
-        private void SpawnBot(string label, Vector3 position)
-        {
-            if (!NavMesh.SamplePosition(position, out var spawn, 2, NavMesh.AllAreas))
-            {
-                Debug.LogError($"No NavMesh spawn for {label}.", this);
-                return;
+                bounds.Encapsulate(surface.bounds);
+                var pose = surface.transform;
+                var scale = pose.lossyScale;
+                navigation.Add(new NavMeshBuildSource
+                {
+                    shape = NavMeshBuildSourceShape.Box,
+                    size = Vector3.Scale(surface.size, new Vector3(Mathf.Abs(scale.x), Mathf.Abs(scale.y), Mathf.Abs(scale.z))),
+                    transform = Matrix4x4.TRS(pose.TransformPoint(surface.center), pose.rotation, Vector3.one)
+                });
             }
-
-            var root = new GameObject(label);
-            root.transform.SetParent(round.transform);
-            root.transform.position = spawn.position;
-            var visual = Instantiate(boxerModel, root.transform);
-            var animator = visual.GetComponent<Animator>();
-            animator.runtimeAnimatorController = boxerController;
-            animator.applyRootMotion = false;
-            var bot = root.AddComponent<BoxingBot>();
-            bot.Configure(this, animator);
-            bots.Add(bot);
+            bounds.Expand(new Vector3(4, 8, 4));
+            navData = NavMeshBuilder.BuildNavMeshData(NavMesh.GetSettingsByIndex(0), navigation,
+                bounds, Vector3.zero, Quaternion.identity);
+            if (navData)
+                navInstance = NavMesh.AddNavMeshData(navData);
         }
 
         private void Update()
@@ -156,7 +111,7 @@ namespace XRBoxing
                 if (delta.sqrMagnitude > 0.45f * 0.45f)
                     continue;
 
-                Destroy(coin.gameObject);
+                coin.gameObject.SetActive(false);
                 coins.RemoveAt(index);
                 score++;
                 if (coins.Count == 0)
@@ -256,7 +211,7 @@ namespace XRBoxing
 
         private void RefreshHud()
         {
-            status.text = $"HP {health}    |    Collect {score}/{CoinPositions.Length}    |    KO {knockouts}";
+            status.text = $"HP {health}    |    Collect {score}/{collectibles.childCount}    |    KO {knockouts}";
             if (!RoundActive)
                 status.text += health == 0 ? "\nRound over • Press A to restart" : "\nAll collected • Press A to restart";
         }
