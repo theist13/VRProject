@@ -147,6 +147,16 @@ namespace XRBoxing
                 animator.SetBool(Moving, false);
         }
 
+        private Vector3 ChestPosition => chest ? chest.position : transform.position + Vector3.up * 1.15f;
+
+#if UNITY_EDITOR
+        internal bool TryGetSimulatorPunchTarget(out Vector3 target)
+        {
+            target = ChestPosition;
+            return health > 0;
+        }
+#endif
+
         public bool TryContact(Vector3 start, Vector3 travel, out float fraction, out bool hitHead)
         {
             fraction = float.PositiveInfinity;
@@ -155,9 +165,8 @@ namespace XRBoxing
                 return false;
 
             Vector3 headPosition = head ? head.position : transform.position + Vector3.up * 1.65f;
-            Vector3 chestPosition = chest ? chest.position : transform.position + Vector3.up * 1.15f;
             float headHit = ContactFraction(start, travel, headPosition, 0.25f);
-            float bodyHit = ContactFraction(start, travel, chestPosition, 0.36f);
+            float bodyHit = ContactFraction(start, travel, ChestPosition, 0.36f);
             hitHead = headHit <= bodyHit;
             fraction = Mathf.Min(headHit, bodyHit);
             return fraction <= 1;

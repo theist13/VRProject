@@ -128,6 +128,26 @@ namespace XRBoxing
                 StartRound();
         }
 
+#if UNITY_EDITOR
+        internal Vector3 GetSimulatorPunchEnd(Vector3 guard, Vector3 forward)
+        {
+            Vector3 end = guard + forward * 1.45f;
+            float nearest = 1.65f * 1.65f;
+            foreach (var bot in bots)
+            {
+                if (!bot.TryGetSimulatorPunchTarget(out Vector3 chest))
+                    continue;
+                Vector3 direction = chest - guard;
+                Vector3 planar = Vector3.ProjectOnPlane(direction, Vector3.up);
+                if (direction.sqrMagnitude >= nearest || Vector3.Dot(planar.normalized, forward) < 0.5f)
+                    continue;
+                nearest = direction.sqrMagnitude;
+                end = chest;
+            }
+            return end;
+        }
+#endif
+
         public Vector3 ResolvePunch(Vector3 start, Vector3 end)
         {
             if (!RoundActive)

@@ -38,7 +38,12 @@ namespace XRBoxing
 #if UNITY_EDITOR
         private XRDeviceSimulator simulator;
         private bool practiceEnabled = true;
-        private float nextKeyboardPunch;
+        private Transform simulatedRightHand;
+        private Vector3 punchStart;
+        private Vector3 punchEnd;
+        private Vector3 punchPosition;
+        private bool punchActive;
+        private bool punchReturning;
 #endif
         public Transform Head { get; private set; }
         public Vector3 Position => new Vector3(Head.position.x, transform.position.y, Head.position.z);
@@ -62,6 +67,14 @@ namespace XRBoxing
             body.stepOffset = 0.2f;
 #if UNITY_EDITOR
             simulator = FindObjectOfType<XRDeviceSimulator>(true);
+            if (simulator && right)
+            {
+                simulatedRightHand = new GameObject("Simulated Right Hand").transform;
+                int visualCount = right.childCount;
+                simulatedRightHand.SetParent(right, false);
+                for (int index = 0; index < visualCount; index++)
+                    right.GetChild(0).SetParent(simulatedRightHand, false);
+            }
 #endif
         }
 
@@ -81,6 +94,9 @@ namespace XRBoxing
             rightTracked.Disable();
             leftSample = default;
             rightSample = default;
+#if UNITY_EDITOR
+            ResetSimulatedPunch();
+#endif
         }
 
         private void OnDestroy()
@@ -100,7 +116,7 @@ namespace XRBoxing
             rightSample = default;
             fallSpeed = 0;
 #if UNITY_EDITOR
-            nextKeyboardPunch = 0;
+            ResetSimulatedPunch();
 #endif
         }
 
@@ -148,12 +164,18 @@ namespace XRBoxing
             var planar = Vector3.ProjectOnPlane(Head.forward, Vector3.up);
             var forward = planar.sqrMagnitude > 0.01f ? planar.normalized : transform.forward;
 #if UNITY_EDITOR
-            if (SimulatorActive && Keyboard.current?.jKey.wasPressedThisFrame == true
-                && Time.time >= nextKeyboardPunch)
+            if (SimulatorActive && simulatedRightHand && rightTracked.IsPressed()
+                && !punchActive && Keyboard.current?.jKey.wasPressedThisFrame == true)
             {
-                nextKeyboardPunch = Time.time + 0.4f;
-                Vector3 chestHeight = Head.position - Vector3.up * 0.32f;
-                arena.ResolvePunch(chestHeight, chestHeight + forward * 1.55f);
+                Vector3 guard = Head.position - Vector3.up * 0.32f
+                    + Vector3.Cross(Vector3.up, forward) * 0.12f;
+                punchStart = transform.InverseTransformPoint(guard);
+                punchEnd = transform.InverseTransformPoint(arena.GetSimulatorPunchEnd(guard, forward));
+                punchPosition = punchStart;
+                simulatedRightHand.position = guard;
+                rightSample.PreviousLocal = punchStart;
+                rightSample.Valid = true;
+                punchActive = true;
             }
 #endif
             var rightward = Vector3.Cross(Vector3.up, forward);
@@ -164,8 +186,25 @@ namespace XRBoxing
         private void LateUpdate()
         {
             if (!arena || !arena.RoundActive)
+            {
+#if UNITY_EDITOR
+                ResetSimulatedPunch();
+#endif
                 return;
+            }
             SampleHand(left, leftTracked, XRNode.LeftHand, ref leftSample);
+#if UNITY_EDITOR
+            if (punchActive)
+            {
+                if (SimulatorActive && rightTracked.IsPressed())
+                {
+                    AdvanceSimulatedPunch();
+                    return;
+                }
+                ResetSimulatedPunch();
+                rightSample.Valid = false;
+            }
+#endif
             SampleHand(right, rightTracked, XRNode.RightHand, ref rightSample);
         }
 
@@ -205,6 +244,34 @@ namespace XRBoxing
         }
 
 #if UNITY_EDITOR
+        private void AdvanceSimulatedPunch()
+        {
+            Vector3 target = punchReturning ? punchStart : punchEnd;
+            // Keep each extension step inside the same tracking-jump limit as a tracked hand.
+            float step = Mathf.Min(0.25f, 6f * Time.deltaTime);
+            punchPosition = Vector3.MoveTowards(punchPosition, target, step);
+            simulatedRightHand.position = transform.TransformPoint(punchPosition);
+            if (!punchReturning)
+                SampleHand(simulatedRightHand, rightTracked, XRNode.RightHand, ref rightSample);
+
+            if (punchPosition != target)
+                return;
+            if (punchReturning)
+                ResetSimulatedPunch();
+            else
+                punchReturning = true;
+        }
+
+        private void ResetSimulatedPunch()
+        {
+            if (punchActive)
+                rightSample.Valid = false;
+            punchActive = false;
+            punchReturning = false;
+            if (simulatedRightHand)
+                simulatedRightHand.localPosition = Vector3.zero;
+        }
+
         private void UpdateSimulator()
         {
             if (!simulator)
