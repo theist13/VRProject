@@ -379,6 +379,12 @@ namespace UnityEngine.XR.Interaction.Toolkit.Samples.DeviceSimulator
         /// </summary>
         protected void Start()
         {
+            if (Keyboard.current == null || Mouse.current == null)
+            {
+                gameObject.SetActive(false);
+                return;
+            }
+
             var simulator = GetComponentInParent<XRDeviceSimulator>();
             if (simulator != null)
                 Initialize(simulator);
